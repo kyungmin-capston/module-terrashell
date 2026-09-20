@@ -1,0 +1,33 @@
+name: Terraform CI
+
+on:
+  pull_request:
+    paths:
+      - "modules/**"
+
+jobs:
+  validate:
+    name: fmt & validate
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        module: [host, service]
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+
+      - name: terraform fmt
+        run: terraform fmt -check -recursive modules/${{ matrix.module }}
+
+      - name: terraform init (no backend)
+        working-directory: modules/${{ matrix.module }}
+        run: terraform init -backend=false
+
+      - name: terraform validate
+        working-directory: modules/${{ matrix.module }}
+        run: terraform validate

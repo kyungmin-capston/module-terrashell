@@ -1,0 +1,14 @@
+#!/bin/bash
+set -euo pipefail
+
+dnf update -y
+dnf install -y docker nginx
+
+systemctl enable --now docker
+systemctl enable --now nginx
+
+usermod -aG docker ec2-user
+
+mkdir -p /opt/app
+echo "${deploy_script_b64}" | base64 -d > /opt/app/deploy.sh
+chmod +x /opt/app/deploy.sh

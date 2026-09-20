@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# 단일 EC2 호스트 위에서 blue/green 컨테이너를 스위칭하는 무중단 배포 스크립트.
+# GitHub Actions가 SSM send-command로 이 스크립트를 원격 실행한다.
+#
+# usage: deploy.sh <service> <image> <blue_port> <green_port> <container_port> [health_path] [server_name] [location_path]
+set -euo pipefail
+
+SERVICE=$1
+IMAGE=$2
+BLUE_PORT=$3
+GREEN_PORT=$4
+CONTAINER_PORT=$5
+HEALTH_PATH=${6:-/}
+SERVER_NAME=${7:-_}
+LOCATION_PATH=${8:-/}
+
+APP_DIR="/opt/app/${SERVICE}"
+STATE_FILE="${APP_DIR}/active_color"
+NGINX_CONF="/etc/nginx/conf.d/${SERVICE}.conf"
+
+mkdir -p "${APP_DIR}"
+
+CURRENT_COLOR="blue"
+if [[ -f "${STATE_FILE}" ]]; then
+  CURRENT_COLOR=$(cat "${STATE_FILE}")
+fi
+
+if [[ "${CURRENT_COLOR}" == "blue" ]]; then
+  NEW_COLOR="green"
+  NEW_PORT="${GREEN_PORT}"
+else
+  NEW_COLOR="blue"
+  NEW_PORT="${BLUE_PORT}"
+fi
+
+echo "[deploy] ${SERVICE}: ${CURRENT_COLOR} -> ${NEW_COLOR} (port ${NEW_PORT})"
+
+# 1) ECR 로그인 (호스트에 붙은 IAM 인스턴스 프로필 권한 사용)
+REGION=$(curl -s http://169.254.169.254/latest/meta-data/placement/region)
+REGISTRY="${IMAGE%%/*}"
+aws ecr get-login-password --region "${REGION}" | docker login --username AWS --password-stdin "${REGISTRY}"
+
+# 2) 새 색상 컨테이너 기동 (기존 컨테이너는 건드리지 않음 -> 무중단)
+docker pull "${IMAGE}"
+docker rm -f "${SERVICE}-${NEW_COLOR}" >/dev/null 2>&1 || true
+docker run -d --name "${SERVICE}-${NEW_COLOR}" --restart unless-stopped \
+  -p "127.0.0.1:${NEW_PORT}:${CONTAINER_PORT}" \
+  "${IMAGE}"
+
+# 3) 헬스체크: 실패하면 새 컨테이너만 정리하고 종료 (기존 컨테이너가 계속 트래픽을 받으므로 안전)
+HEALTHY="false"
+for i in $(seq 1 30); do
+  if curl -fs "http://127.0.0.1:${NEW_PORT}${HEALTH_PATH}" >/dev/null; then
+    HEALTHY="true"
+    break
+  fi
+  sleep 2
+done
+
+if [[ "${HEALTHY}" != "true" ]]; then
+  echo "[deploy] health check FAILED, rolling back new container"
+  docker logs "${SERVICE}-${NEW_COLOR}" --tail 50 || true
+  docker rm -f "${SERVICE}-${NEW_COLOR}" >/dev/null 2>&1 || true
+  exit 1
+fi
+echo "[deploy] health check passed"
+
+# 4) nginx vhost를 새 포트로 (재)생성하고 graceful reload (연결 끊김 없음)
+cat > "${NGINX_CONF}" <<EOF
+server {
+    listen 80;
+    server_name ${SERVER_NAME};
+
+    location ${LOCATION_PATH} {
+        proxy_pass http://127.0.0.1:${NEW_PORT}/;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+    }
+}
+EOF
+
+nginx -t
+systemctl reload nginx
+
+# 5) 커넥션 drain 대기 후 이전 색상 컨테이너 종료
+sleep 5
+docker stop "${SERVICE}-${CURRENT_COLOR}" >/dev/null 2>&1 || true
+docker rm "${SERVICE}-${CURRENT_COLOR}" >/dev/null 2>&1 || true
+
+echo "${NEW_COLOR}" > "${STATE_FILE}"
+echo "[deploy] done, active=${NEW_COLOR}"

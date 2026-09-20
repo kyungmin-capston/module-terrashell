@@ -1,0 +1,11 @@
+{
+  "name": "module-terrashell",
+  "version": "0.0.0-development",
+  "private": true,
+  "description": "Reusable Terraform module for single-EC2 blue/green zero-downtime deploys",
+  "devDependencies": {
+    "semantic-release": "^24.0.0",
+    "@semantic-release/changelog": "^6.0.3",
+    "@semantic-release/git": "^10.0.1"
+  }
+}
