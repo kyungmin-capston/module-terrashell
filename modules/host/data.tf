@@ -23,8 +23,10 @@ data "aws_ami" "al2023" {
   owners      = ["amazon"]
 
   filter {
-    name   = "name"
-    values = ["al2023-ami-*-x86_64"]
+    name = "name"
+    # "al2023-ami-*" 만 쓰면 al2023-ami-ecs-neuron-hvm-* 같은 ECS 최적화 AMI(루트 30GB)까지 매칭된다.
+    # 표준 AL2023(루트 8GB)만 고르도록 버전 prefix(2023.)와 kernel 부분까지 고정한다.
+    values = ["al2023-ami-2023.*-kernel-*-x86_64"]
   }
   filter {
     name   = "root-device-type"
