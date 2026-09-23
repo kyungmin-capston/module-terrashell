@@ -373,8 +373,8 @@ gh variable set HOST_INSTANCE_ID --repo kyungmin-capston/service-kyungmin-backen
 
 - [x] 9.1 state용 S3 버킷 생성 (`kyungmin-tfstate-ap-northeast-2`, 버전 관리 + 퍼블릭 액세스 차단)
 - [x] 9.2 module-terrashell 커밋/푸시 → 첫 태그 확인(`v1.0.0`) → `ref=` 값 갱신
-- [ ] 9.3 로컬 AWS 자격증명 + GitHub Secrets 등록
-- [ ] 9.4 기본 VPC 존재 확인
+- [x] 9.3 로컬 AWS 자격증명 + GitHub Secrets 등록
+- [x] 9.4 기본 VPC 존재 확인 (`vpc-095e2217aff982560`, 172.31.0.0/16, 서브넷 2a/2b/2c/2d)
 - [ ] 9.5 (선택) 키페어 생성
 - [ ] 9.6 (선택) 도메인/Route53 연결
 - [ ] 9.7 terraform apply 후 `HOST_INSTANCE_ID`를 GitHub Actions 변수로 등록
