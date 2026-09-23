@@ -1,3 +1,10 @@
+## [1.0.1](https://github.com/kyungmin-capston/module-terrashell/compare/v1.0.0...v1.0.1) (2026-09-23)
+
+
+### Bug Fixes
+
+* **host:** restrict AMI filter to standard AL2023 images ([c89ef44](https://github.com/kyungmin-capston/module-terrashell/commit/c89ef44b6fc5d3f2a66a11c0893a5f73e09f5fbe))
+
 # 1.0.0 (2026-09-20)
 
 
