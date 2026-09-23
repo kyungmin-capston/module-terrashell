@@ -13,12 +13,12 @@ EC2 인스턴스 1대 위에서 Docker + Nginx 포트 스위칭으로 블루/그
 
 ```hcl
 module "host" {
-  source = "git::https://github.com/kyungmin-capston/module-terrashell.git//modules/host?ref=v0.1.0"
+  source = "git::https://github.com/kyungmin-capston/module-terrashell.git//modules/host?ref=v1.0.0"
   name   = "kyungmin"
 }
 
 module "backend_service" {
-  source       = "git::https://github.com/kyungmin-capston/module-terrashell.git//modules/service?ref=v0.1.0"
+  source       = "git::https://github.com/kyungmin-capston/module-terrashell.git//modules/service?ref=v1.0.0"
   service_name = "backend"
 }
 ```
@@ -42,6 +42,6 @@ aws ssm send-command \
 
 커밋 메시지 컨벤션:
 
-- `fix: ...` → patch (v0.1.0 → v0.1.1)
-- `feat: ...` → minor (v0.1.0 → v0.2.0)
-- `feat!: ...` 또는 본문에 `BREAKING CHANGE:` → major (v0.1.0 → v1.0.0)
+- `fix: ...` → patch (v1.0.0 → v1.0.1)
+- `feat: ...` → minor (v1.0.0 → v1.1.0)
+- `feat!: ...` 또는 본문에 `BREAKING CHANGE:` → major (v1.0.0 → v2.0.0)

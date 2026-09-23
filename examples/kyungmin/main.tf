@@ -15,7 +15,7 @@ variable "region" {
 }
 
 module "host" {
-  source = "git::https://github.com/kyungmin-capston/module-terrashell.git//modules/host?ref=v0.1.0"
+  source = "git::https://github.com/kyungmin-capston/module-terrashell.git//modules/host?ref=v1.0.0"
 
   name = "kyungmin"
 
@@ -25,7 +25,7 @@ module "host" {
 }
 
 module "backend_service" {
-  source = "git::https://github.com/kyungmin-capston/module-terrashell.git//modules/service?ref=v0.1.0"
+  source = "git::https://github.com/kyungmin-capston/module-terrashell.git//modules/service?ref=v1.0.0"
 
   service_name = "backend"
 
@@ -55,13 +55,13 @@ output "backend_ecr_repository_url" {
 # data "terraform_remote_state" "backend_host" {
 #   backend = "s3"
 #   config = {
-#     bucket = "<backend infra와 동일한 state 버킷>"
+#     bucket = "kyungmin-tfstate-ap-northeast-2"
 #     key    = "kyungmin-backend/terraform.tfstate"
 #     region = "ap-northeast-2"
 #   }
 # }
 #
 # module "frontend_service" {
-#   source       = "git::https://github.com/kyungmin-capston/module-terrashell.git//modules/service?ref=v0.1.0"
+#   source       = "git::https://github.com/kyungmin-capston/module-terrashell.git//modules/service?ref=v1.0.0"
 #   service_name = "frontend"
 # }

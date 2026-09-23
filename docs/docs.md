@@ -120,14 +120,14 @@ module-terrashell/
 data "terraform_remote_state" "backend_host" {
   backend = "s3"
   config = {
-    bucket = "..."          # backend infra와 동일한 상태 저장 버킷
+    bucket = "kyungmin-tfstate-ap-northeast-2"   # backend infra와 동일한 상태 저장 버킷
     key    = "kyungmin-backend/terraform.tfstate"
     region = "ap-northeast-2"
   }
 }
 
 module "frontend_service" {
-  source                = "git::https://github.com/kyungmin-capston/module-terrashell.git//modules/service?ref=v0.1.0"
+  source                = "git::https://github.com/kyungmin-capston/module-terrashell.git//modules/service?ref=v1.0.0"
   service_name          = "frontend"
   host_instance_id       = data.terraform_remote_state.backend_host.outputs.instance_id
   host_security_group_id = data.terraform_remote_state.backend_host.outputs.security_group_id
@@ -154,8 +154,8 @@ service-kyungmin-backend/
 │   └── Dockerfile             # multi-stage: gradle build -> eclipse-temurin:21-jre-alpine 런타임
 ├── infra/
 │   ├── main.tf                 # provider + backend "s3" {}
-│   ├── host.tf                 # module "host" { source = ".../module-terrashell//modules/host?ref=v0.1.0" ... }
-│   ├── service.tf              # module "backend_service" { source = ".../modules/service?ref=v0.1.0" ... }
+│   ├── host.tf                 # module "host" { source = ".../module-terrashell//modules/host?ref=v1.0.0" ... }
+│   ├── service.tf              # module "backend_service" { source = ".../modules/service?ref=v1.0.0" ... }
 │   ├── variables.tf
 │   └── outputs.tf               # instance_id, security_group_id (frontend가 remote_state로 가져다 씀), ecr_repository_url
 └── build.gradle ...
@@ -234,16 +234,16 @@ state는 이 코드로 만들 수 없다 (그 코드를 실행하려면 이미 b
 
 ```bash
 aws s3api create-bucket \
-  --bucket kyungmin-terraform-state \
+  --bucket kyungmin-tfstate-ap-northeast-2 \
   --region ap-northeast-2 \
   --create-bucket-configuration LocationConstraint=ap-northeast-2
 
 aws s3api put-bucket-versioning \
-  --bucket kyungmin-terraform-state \
+  --bucket kyungmin-tfstate-ap-northeast-2 \
   --versioning-configuration Status=Enabled
 
 aws s3api put-public-access-block \
-  --bucket kyungmin-terraform-state \
+  --bucket kyungmin-tfstate-ap-northeast-2 \
   --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
 ```
 
@@ -252,7 +252,7 @@ aws s3api put-public-access-block \
 `service-kyungmin-backend/infra/backend.hcl` 같은 파일로 backend 설정을 분리해두고:
 
 ```hcl
-bucket       = "kyungmin-terraform-state"
+bucket       = "kyungmin-tfstate-ap-northeast-2"
 key          = "kyungmin-backend/terraform.tfstate"
 region       = "ap-northeast-2"
 use_lockfile = true
@@ -371,8 +371,8 @@ gh variable set HOST_INSTANCE_ID --repo kyungmin-capston/service-kyungmin-backen
 
 ### 진행 체크리스트
 
-- [ ] 9.1 state용 S3 버킷 생성
-- [ ] 9.2 module-terrashell 커밋/푸시 → 첫 태그 확인 → `ref=` 값 갱신
+- [x] 9.1 state용 S3 버킷 생성 (`kyungmin-tfstate-ap-northeast-2`, 버전 관리 + 퍼블릭 액세스 차단)
+- [x] 9.2 module-terrashell 커밋/푸시 → 첫 태그 확인(`v1.0.0`) → `ref=` 값 갱신
 - [ ] 9.3 로컬 AWS 자격증명 + GitHub Secrets 등록
 - [ ] 9.4 기본 VPC 존재 확인
 - [ ] 9.5 (선택) 키페어 생성
