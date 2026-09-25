@@ -1,3 +1,15 @@
+# [1.1.0](https://github.com/kyungmin-capston/module-terrashell/compare/v1.0.1...v1.1.0) (2026-09-25)
+
+
+### Bug Fixes
+
+* **host:** resolve ECR region from image registry instead of IMDS ([25e8d78](https://github.com/kyungmin-capston/module-terrashell/commit/25e8d7897ae437051da8ec8ebf1e8ee9c9279d1a))
+
+
+### Features
+
+* **host:** pass service env file to containers and add swap ([6f6f21a](https://github.com/kyungmin-capston/module-terrashell/commit/6f6f21a67a3cf2b912874163ec25646538af3774))
+
 ## [1.0.1](https://github.com/kyungmin-capston/module-terrashell/compare/v1.0.0...v1.0.1) (2026-09-23)
 
 
