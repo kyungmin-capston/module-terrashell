@@ -3,6 +3,9 @@
 # GitHub Actions가 SSM send-command로 이 스크립트를 원격 실행한다.
 #
 # usage: deploy.sh <service> <image> <blue_port> <green_port> <container_port> [health_path] [server_name] [location_path]
+#
+# /opt/app/<service>/.env 파일이 있으면 컨테이너에 --env-file로 전달한다 (DB 접속정보 등 런타임 설정).
+# HEALTH_RETRIES(기본 60회, 2초 간격)로 헬스체크 대기 시간을 조정할 수 있다.
 set -euo pipefail
 
 SERVICE=$1
@@ -16,6 +19,8 @@ LOCATION_PATH=${8:-/}
 
 APP_DIR="/opt/app/${SERVICE}"
 STATE_FILE="${APP_DIR}/active_color"
+ENV_FILE="${APP_DIR}/.env"
+HEALTH_RETRIES=${HEALTH_RETRIES:-60}
 NGINX_CONF="/etc/nginx/conf.d/${SERVICE}.conf"
 
 mkdir -p "${APP_DIR}"
@@ -43,15 +48,21 @@ REGION=$(echo "${REGISTRY}" | cut -d. -f4)
 aws ecr get-login-password --region "${REGION}" | docker login --username AWS --password-stdin "${REGISTRY}"
 
 # 2) 새 색상 컨테이너 기동 (기존 컨테이너는 건드리지 않음 -> 무중단)
+ENV_ARGS=()
+if [[ -f "${ENV_FILE}" ]]; then
+  ENV_ARGS=(--env-file "${ENV_FILE}")
+fi
+
 docker pull "${IMAGE}"
 docker rm -f "${SERVICE}-${NEW_COLOR}" >/dev/null 2>&1 || true
 docker run -d --name "${SERVICE}-${NEW_COLOR}" --restart unless-stopped \
   -p "127.0.0.1:${NEW_PORT}:${CONTAINER_PORT}" \
+  "${ENV_ARGS[@]}" \
   "${IMAGE}"
 
 # 3) 헬스체크: 실패하면 새 컨테이너만 정리하고 종료 (기존 컨테이너가 계속 트래픽을 받으므로 안전)
 HEALTHY="false"
-for i in $(seq 1 30); do
+for i in $(seq 1 "${HEALTH_RETRIES}"); do
   if curl -fs "http://127.0.0.1:${NEW_PORT}${HEALTH_PATH}" >/dev/null; then
     HEALTHY="true"
     break
