@@ -36,8 +36,10 @@ fi
 echo "[deploy] ${SERVICE}: ${CURRENT_COLOR} -> ${NEW_COLOR} (port ${NEW_PORT})"
 
 # 1) ECR 로그인 (호스트에 붙은 IAM 인스턴스 프로필 권한 사용)
-REGION=$(curl -s http://169.254.169.254/latest/meta-data/placement/region)
+# region은 레지스트리 주소(<account>.dkr.ecr.<region>.amazonaws.com)에서 꺼낸다.
+# AL2023은 IMDSv2가 강제라 토큰 없는 메타데이터 curl은 401로 빈 값이 나온다.
 REGISTRY="${IMAGE%%/*}"
+REGION=$(echo "${REGISTRY}" | cut -d. -f4)
 aws ecr get-login-password --region "${REGION}" | docker login --username AWS --password-stdin "${REGISTRY}"
 
 # 2) 새 색상 컨테이너 기동 (기존 컨테이너는 건드리지 않음 -> 무중단)
