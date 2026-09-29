@@ -2,7 +2,7 @@
 set -euo pipefail
 
 dnf update -y
-dnf install -y docker nginx
+dnf install -y docker nginx certbot
 
 # t3.micro(1GB)에서 blue/green 전환 중엔 JVM 두 개가 잠깐 동시에 뜨므로 OOM 방지용 swap
 if [[ ! -f /swapfile ]]; then
@@ -21,3 +21,41 @@ usermod -aG docker ec2-user
 mkdir -p /opt/app
 echo "${deploy_script_b64}" | base64 -d > /opt/app/deploy.sh
 chmod +x /opt/app/deploy.sh
+
+# Let's Encrypt: HTTP-01 webroot 챌린지용 디렉터리 (deploy.sh가 매 배포마다 생성하는
+# /.well-known/acme-challenge/ location이 이 경로를 서빙한다). 인증서 발급 자체는
+# 수동 1회 작업(docs/local-setup.md 참고): certbot certonly --webroot -w /var/www/certbot -d <domain>
+mkdir -p /var/www/certbot
+
+# 갱신 성공 시 nginx가 새 인증서를 읽도록 reload
+mkdir -p /etc/letsencrypt/renewal-hooks/deploy
+cat > /etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh <<'EOF'
+#!/bin/bash
+systemctl reload nginx
+EOF
+chmod +x /etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh
+
+# certbot 패키지가 자체 타이머를 안 만들 수도 있으므로 명시적으로 하루 2회 갱신 타이머 등록
+cat > /etc/systemd/system/certbot-renew.service <<'EOF'
+[Unit]
+Description=Certbot renewal
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/certbot renew --quiet
+EOF
+
+cat > /etc/systemd/system/certbot-renew.timer <<'EOF'
+[Unit]
+Description=Run certbot renew twice daily
+
+[Timer]
+OnCalendar=*-*-* 00,12:00:00
+RandomizedDelaySec=3600
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+
+systemctl enable --now certbot-renew.timer

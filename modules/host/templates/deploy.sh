@@ -79,10 +79,31 @@ fi
 echo "[deploy] health check passed"
 
 # 4) nginx vhost를 새 포트로 (재)생성하고 graceful reload (연결 끊김 없음)
-cat > "${NGINX_CONF}" <<EOF
+# Let's Encrypt 인증서가 있으면(사전에 certbot certonly --webroot로 1회 발급) HTTPS로,
+# 없으면 HTTP-only로 생성한다. 인증서 발급 자체는 이 스크립트가 하지 않는다(수동 1회 작업).
+CERT_DIR="/etc/letsencrypt/live/${SERVER_NAME}"
+
+if [[ -f "${CERT_DIR}/fullchain.pem" ]]; then
+  cat > "${NGINX_CONF}" <<EOF
 server {
     listen 80;
     server_name ${SERVER_NAME};
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+
+    location ${LOCATION_PATH} {
+        return 301 https://\$host\$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl;
+    server_name ${SERVER_NAME};
+
+    ssl_certificate     ${CERT_DIR}/fullchain.pem;
+    ssl_certificate_key ${CERT_DIR}/privkey.pem;
 
     location ${LOCATION_PATH} {
         proxy_pass http://127.0.0.1:${NEW_PORT}/;
@@ -93,6 +114,26 @@ server {
     }
 }
 EOF
+else
+  cat > "${NGINX_CONF}" <<EOF
+server {
+    listen 80;
+    server_name ${SERVER_NAME};
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+
+    location ${LOCATION_PATH} {
+        proxy_pass http://127.0.0.1:${NEW_PORT}/;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+    }
+}
+EOF
+fi
 
 nginx -t
 systemctl reload nginx
